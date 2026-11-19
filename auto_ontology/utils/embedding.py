@@ -23,6 +23,7 @@ from __future__ import annotations
 import itertools
 import logging
 import math
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -152,7 +153,22 @@ def _client(params: EmbedParams) -> OpenAI:
 def _text_prefix(model_name: str, input_type: InputType) -> str:
     if any(model in model_name for model in _TEXT_PREFIXED_MODELS):
         return f"{input_type}: "
+    # Qwen3-Embedding is instruction-tuned and asymmetric: a search string
+    # carries a task instruction, a stored passage is embedded as-is.
+    if "qwen3-embedding" in model_name.lower() and input_type == "query":
+        return f"Instruct: {_QWEN3_QUERY_INSTRUCTION}\nQuery: "
     return ""
+
+
+_QWEN3_QUERY_INSTRUCTION = (
+    "Given a question about a database, retrieve the tables, columns, "
+    "business terms and values that are needed to answer it"
+)
+
+# Output length for Matryoshka models such as Qwen3-Embedding (4096 native).
+# The pgvector column is 2048 wide (vdb/postgres.py), so such a model must be
+# asked for 2048. Unset sends no ``dimensions`` field.
+_EMBED_DIMENSIONS = os.environ.get("EMBED_DIMENSIONS", "").strip()
 
 
 def embed_texts(
@@ -189,6 +205,7 @@ def embed_texts(
             model=params.model_name,
             input=[prefix + stripped[i] for i in indices],
             encoding_format="float",
+            dimensions=int(_EMBED_DIMENSIONS) if _EMBED_DIMENSIONS else Omit(),
             extra_body={
                 "input_type": input_type,
                 "truncate": "END",

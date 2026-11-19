@@ -222,9 +222,23 @@ def _build_client(
     """Build a chat client for the given model/endpoint.
 
     OpenAI-family models (``openai/``, ``azure/``, ``aws/`` prefixes) go through
-    ``ChatOpenAI``, which supports structured output. Everything else uses
-    ``ChatNVIDIA``.
+    ``ChatOpenAI``, which supports structured output. ``anthropic/<model id>``
+    goes straight to the Claude API through ``ChatAnthropic``. Everything else
+    uses ``ChatNVIDIA``.
     """
+    if model.startswith("anthropic/"):
+        from langchain_anthropic import ChatAnthropic
+
+        return ChatAnthropic(
+            model=model.removeprefix("anthropic/"),
+            # Empty or placeholder key: let the SDK read ANTHROPIC_API_KEY.
+            api_key=api_key if api_key.startswith("sk-ant-") else None,
+            # Current Claude models reject temperature; omit it.
+            max_tokens=max_tokens,
+            timeout=LLM_INVOKE_TIMEOUT_S,
+            max_retries=0,
+        )
+
     if model.startswith(("openai/", "azure/", "aws/")):
         from langchain_openai import ChatOpenAI
 
@@ -472,6 +486,10 @@ def _structured_output_kwargs(llm: BaseChatModel) -> dict:
     omitting it succeeds. The model still calls the tool without being forced to, and
     the caller retries if it ever answers without one.
     """
+    if type(llm).__name__ == "ChatAnthropic":
+        # Native Claude API: structured outputs (output_config.format). Forced
+        # tool_choice, which function_calling would set, is a 400 on current models.
+        return {"method": "json_schema"}
     if _is_claude(llm):
         return {"method": "function_calling", "tool_choice": None}
     return {}
