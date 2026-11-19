@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 from datetime import timedelta
 
@@ -57,8 +58,14 @@ from auto_ontology.semantic.pipeline import TableCompilationError
 logger = logging.getLogger(__name__)
 
 # Cadence measured from the end of the previous run rather than a fixed
-# wall-clock time.
-SEMANTIC_INTERVAL = timedelta(hours=24)
+# wall-clock time. SEMANTIC_INTERVAL_HOURS overrides the 24h default; 0 means
+# manual only: no timer and no run at service start, so compilation (and its
+# model spend) happens only when enabled or triggered from the UI/API.
+_SEMANTIC_INTERVAL_HOURS = float(os.environ.get("SEMANTIC_INTERVAL_HOURS") or 24)
+SEMANTIC_MANUAL_ONLY = _SEMANTIC_INTERVAL_HOURS <= 0
+SEMANTIC_INTERVAL: timedelta | None = (
+    None if SEMANTIC_MANUAL_ONLY else timedelta(hours=_SEMANTIC_INTERVAL_HOURS)
+)
 
 # Appended when a pass compiles nothing. The count is tables that *needed*
 # compiling (``compile_semantic_layer`` works from the tables with no Term yet),
