@@ -1274,6 +1274,18 @@ def test_key_value_probe_reads_the_lowest_distinct_values() -> None:
     )
 
 
+def test_key_value_probe_of_an_all_null_column_is_empty_not_a_crash() -> None:
+    # The Postgres connector returns a zero-row result with no columns at all.
+    connector = _mock_connector()
+    connector.supports_statement_timeout = False
+    connector.execute.return_value = pd.DataFrame()
+
+    assert (
+        probe_ascending_distinct_values(connector, "public", "flurstueck", "landschl")
+        == []
+    )
+
+
 def test_key_value_probe_failure_counts_toward_the_breaker() -> None:
     connector = _CappedConnector(TimeoutError("cancelled"))
 

@@ -456,6 +456,11 @@ def probe_ascending_distinct_values(
     _sampling_breaker.record_success(connector)
     if df is None:
         return None
+    # A zero-row result comes back from the Postgres connector without any
+    # columns (shape 0x0): an empty table, or a key column that is NULL in
+    # every row. That is "no values", not a failed probe.
+    if df.shape[1] == 0:
+        return []
     return [_json_ready_sample(v) for v in df.iloc[:, 0].tolist()]
 
 
