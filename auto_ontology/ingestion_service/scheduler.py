@@ -35,7 +35,8 @@ class IntervalScheduler:
     #: Short label used as a log prefix; overridden by subclasses.
     name = "scheduler"
 
-    def __init__(self, interval: timedelta) -> None:
+    def __init__(self, interval: timedelta | None) -> None:
+        # ``None``: no automatic runs after the first pass, only trigger().
         self._interval = interval
         self._stop = asyncio.Event()
         self._trigger = asyncio.Event()
@@ -186,8 +187,12 @@ class IntervalScheduler:
         while not self._stop.is_set():
             # Schedule the next run one interval out from now, so a long run or a
             # manual trigger naturally pushes the next automatic run back.
-            next_run = datetime.now(timezone.utc) + self._interval
-            logger.info("%s: next run at %s", self.name, next_run.isoformat())
+            if self._interval is None:
+                next_run = datetime.max.replace(tzinfo=timezone.utc)
+                logger.info("%s: manual only; next run on trigger", self.name)
+            else:
+                next_run = datetime.now(timezone.utc) + self._interval
+                logger.info("%s: next run at %s", self.name, next_run.isoformat())
             await self._wait_for_next(next_run)
             if self._stop.is_set():
                 break

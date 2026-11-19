@@ -42,7 +42,10 @@ from auto_ontology.ingestion_service.config import (  # noqa: E402
 )
 from auto_ontology.ingestion_service.data_scheduler import DataScheduler  # noqa: E402
 from auto_ontology.ingestion_service.router import router  # noqa: E402
-from auto_ontology.ingestion_service.semantic_scheduler import SemanticScheduler  # noqa: E402
+from auto_ontology.ingestion_service.semantic_scheduler import (  # noqa: E402
+    SEMANTIC_MANUAL_ONLY,
+    SemanticScheduler,
+)
 from auto_ontology.version import get_app_version  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -73,7 +76,12 @@ async def lifespan(app: FastAPI):
     # Only start semantic compilation if it's enabled in settings. When a user
     # enables it later, the POST /semantic/compile trigger starts the scheduler
     # on demand, so no restart is needed.
-    if is_semantic_compilation_enabled():
+    if SEMANTIC_MANUAL_ONLY:
+        # Started by the first trigger (enable or "compile" in the UI/API).
+        logger.info(
+            "semantic: manual only (SEMANTIC_INTERVAL_HOURS=0); no run at startup"
+        )
+    elif is_semantic_compilation_enabled():
         semantic_scheduler.start()
         logger.info("semantic: compilation enabled; scheduler started")
     else:
